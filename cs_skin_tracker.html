@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS 飾品交易紀錄</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif;background:#f5f5f3;color:#1a1a1a;font-size:14px;line-height:1.5}
+.container{max-width:980px;margin:0 auto;padding:24px 16px}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:10px}
+h1{font-size:20px;font-weight:600}
+.sync-row{display:flex;align-items:center;gap:8px}
+.sync-status{font-size:12px;color:#888}
+.sync-status.ok{color:#0f6e56}.sync-status.err{color:#a32d2d}.sync-status.syncing{color:#854f0b}
+.tabs{display:flex;gap:2px;margin-bottom:24px;border-bottom:1px solid #e0dfd9}
+.tab{padding:8px 20px;font-size:14px;cursor:pointer;color:#888;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;border-top:none;border-left:none;border-right:none;font-family:inherit}
+.tab.active{color:#1a1a1a;border-bottom:2px solid #1a1a1a;font-weight:500}
+.tab:hover{color:#1a1a1a}
+.panel{display:none}.panel.active{display:block}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+@media(max-width:600px){.metrics{grid-template-columns:repeat(2,1fr)}}
+.metric{background:#fff;border:1px solid #e8e7e1;border-radius:10px;padding:14px 16px}
+.ml{font-size:12px;color:#888;margin-bottom:4px}
+.mv{font-size:18px;font-weight:600;color:#1a1a1a}
+.mv.pos{color:#0f6e56}.mv.neg{color:#a32d2d}
+.card{background:#fff;border:1px solid #e8e7e1;border-radius:12px;padding:16px 20px;margin-bottom:20px}
+.ct{font-size:13px;color:#888;margin-bottom:12px;display:flex;align-items:center;gap:10px}
+.fr{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.f{display:flex;flex-direction:column;gap:4px}
+.f label{font-size:12px;color:#888}
+.f input,.f select{height:36px;padding:0 10px;border:1px solid #d8d7d1;border-radius:8px;font-size:14px;font-family:inherit;color:#1a1a1a;background:#fff;outline:none}
+.f input:focus,.f select:focus{border-color:#888}
+.f.w80 input,.f.w80 select{width:80px}
+.f.w110 input,.f.w110 select{width:110px}
+.f.w130 input{width:130px}
+.f.w150 input,.f.w150 select{width:150px}
+.f.w210 input{width:210px}
+.btn{height:36px;padding:0 16px;background:#fff;border:1px solid #bbb;border-radius:8px;cursor:pointer;color:#1a1a1a;font-size:14px;font-family:inherit;white-space:nowrap;transition:background .15s}
+.btn:hover{background:#f0efe9}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.btn.primary{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.btn.primary:hover{background:#333}
+.btn.ghost{background:#fff;border-color:#ddd;color:#888}
+.btn.ghost:hover{background:#f5f5f3}
+.tw{border:1px solid #e8e7e1;border-radius:12px;overflow:auto;margin-bottom:20px}
+table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+th{background:#f5f5f3;padding:9px 10px;text-align:left;font-size:12px;font-weight:500;color:#888;border-bottom:1px solid #e8e7e1}
+td{padding:10px 10px;border-bottom:1px solid #f0efe9;color:#1a1a1a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafaf8}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:500}
+.s-cd{background:#e6f1fb;color:#0c447c}
+.s-rs{background:#eeedfe;color:#3c3489}
+.s-sc{background:#faeeda;color:#633806}
+.s-rw{background:#eaf3de;color:#27500a}
+.s-done{background:#ebebeb;color:#444}
+.b-bundle{background:#f3eaf9;color:#5b2d8e}
+.cd-text{font-size:11px;color:#854f0b;margin-top:2px}
+.pos{color:#0f6e56;font-weight:500}.neg{color:#a32d2d;font-weight:500}
+.db{background:none;border:none;cursor:pointer;color:#ccc;font-size:13px;padding:2px 5px;border-radius:4px}
+.db:hover{color:#a32d2d}
+.hint{font-size:12px;color:#aaa;margin-top:8px}
+.ops{display:flex;gap:4px;align-items:center}
+.overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:14px;padding:24px;max-width:90vw;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,0.12)}
+.modal-title{font-size:15px;font-weight:600;margin-bottom:16px}
+.modal-body{display:flex;flex-direction:column;gap:12px}
+.modal-footer{display:flex;gap:8px;margin-top:16px}
+.modal-footer .btn{flex:1}
+.modal input,.modal select{width:100%;height:36px;padding:0 10px;border:1px solid #d8d7d1;border-radius:8px;font-size:14px;font-family:inherit;color:#1a1a1a;background:#fff;outline:none}
+.modal input:focus,.modal select:focus{border-color:#888}
+.seg{display:flex;border:1px solid #ddd;border-radius:8px;overflow:hidden}
+.seg button{height:32px;padding:0 16px;font-size:13px;border:none;cursor:pointer;background:transparent;color:#888;font-family:inherit}
+.seg button.active{background:#1a1a1a;color:#fff}
+.divider{height:1px;background:#f0efe9;margin:12px 0}
+.bundle-items{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.bundle-row{display:flex;gap:6px;align-items:center}
+.bundle-row input[type=text]{flex:1;height:32px;padding:0 8px;border:1px solid #ddd;border-radius:6px;font-size:13px;font-family:inherit;color:#1a1a1a;background:#fff;outline:none}
+.bundle-row input[type=text]:focus{border-color:#888}
+.bundle-row select{width:72px;height:32px;padding:0 6px;border:1px solid #ddd;border-radius:6px;font-size:13px;font-family:inherit;background:#fff;outline:none}
+.bundle-row .cost-cell{font-size:12px;color:#888;width:100px;text-align:right;flex-shrink:0}
+.bundle-header{display:flex;gap:6px;font-size:12px;color:#aaa;padding:0 2px;margin-bottom:2px}
+.cost-summary{font-size:12px;color:#888;margin-top:6px}
+.cost-summary span{font-weight:600;color:#1a1a1a}
+/* setup card */
+.setup-card{background:#fffbf0;border:1px solid #f0e0a0;border-radius:12px;padding:16px 20px;margin-bottom:20px}
+.setup-title{font-size:14px;font-weight:600;margin-bottom:8px}
+.setup-desc{font-size:13px;color:#666;margin-bottom:12px;line-height:1.6}
+.setup-input-row{display:flex;gap:8px;align-items:flex-end}
+.setup-input-row input{flex:1;height:36px;padding:0 10px;border:1px solid #d8d7d1;border-radius:8px;font-size:13px;font-family:inherit;outline:none}
+.setup-input-row input:focus{border-color:#888}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="topbar">
+  <h1>CS 飾品交易紀錄</h1>
+  <div class="sync-row">
+    <span class="sync-status" id="sync-status">尚未設定同步</span>
+    <button class="btn sm" onclick="manualSync()">↻ 同步</button>
+    <button class="btn sm" onclick="openModal('setup-overlay')">⚙ 設定</button>
+  </div>
+</div>
+
+<!-- API 設定提示 -->
+<div class="setup-card" id="setup-banner">
+  <div class="setup-title">⚠️ 尚未設定 Google Sheets 同步</div>
+  <div class="setup-desc">點右上角「⚙ 設定」輸入你的 Apps Script 網址，即可啟用手機電腦同步。<br>還沒設定嗎？請按照教學文件操作，約 5 分鐘完成。</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="sw('skins')">飾品紀錄</button>
+  <button class="tab" onclick="sw('exchange')">提領換匯</button>
+</div>
+
+<!-- 飾品紀錄 -->
+<div id="panel-skins" class="panel active">
+  <div class="metrics">
+    <div class="metric"><div class="ml">總買入成本 TWD</div><div class="mv" id="m-cost">$0</div></div>
+    <div class="metric"><div class="ml">可提領 CNY</div><div class="mv pos" id="m-ready">¥0</div></div>
+    <div class="metric"><div class="ml">冷卻中</div><div class="mv" id="m-cd">0 件</div></div>
+    <div class="metric"><div class="ml">持有中</div><div class="mv" id="m-hold">0 件</div></div>
+  </div>
+
+  <div class="card">
+    <div class="ct">
+      <span>買入方式</span>
+      <div class="seg">
+        <button class="active" id="seg-single" onclick="setMode('single')">單件買入</button>
+        <button id="seg-bundle" onclick="setMode('bundle')">組合包買入</button>
+      </div>
+    </div>
+    <div id="mode-single">
+      <div class="fr">
+        <div class="f w210"><label>飾品名稱</label><input type="text" id="f-name" placeholder="AK-47 | Redline (FT)"></div>
+        <div class="f w80"><label>磨損</label>
+          <select id="f-wear"><option value="FN">FN</option><option value="MW">MW</option><option value="FT" selected>FT</option><option value="WW">WW</option><option value="BS">BS</option></select>
+        </div>
+        <div class="f w130"><label>買入成本 TWD</label><input type="number" id="f-cost" placeholder="0" step="1" min="0"></div>
+        <div class="f w150"><label>買入日期</label><input type="date" id="f-buydate"></div>
+        <button class="btn primary" onclick="addSingle()">+ 買入</button>
+      </div>
+    </div>
+    <div id="mode-bundle" style="display:none">
+      <div class="fr" style="margin-bottom:12px">
+        <div class="f w210"><label>組合包備註名稱</label><input type="text" id="b-name" placeholder="例：阿傑的組合包"></div>
+        <div class="f w130"><label>總成本 TWD</label><input type="number" id="b-cost" placeholder="0" step="1" min="0" oninput="updateBundleCosts()"></div>
+        <div class="f w150"><label>買入日期</label><input type="date" id="b-buydate"></div>
+      </div>
+      <div class="divider"></div>
+      <div style="font-size:13px;font-weight:500;color:#666;margin-bottom:6px">包含飾品（成本自動均分）</div>
+      <div class="bundle-header">
+        <span style="flex:1">飾品名稱</span><span style="width:72px">磨損</span><span style="width:100px;text-align:right">分攤成本</span><span style="width:28px"></span>
+      </div>
+      <div class="bundle-items" id="bundle-items"></div>
+      <button class="btn ghost" style="margin-top:8px;width:100%;height:32px;font-size:13px" onclick="addBundleRow()">＋ 新增一件</button>
+      <div class="cost-summary" id="b-summary"></div>
+      <div style="margin-top:12px"><button class="btn primary" onclick="confirmBundle()">確認買入組合包</button></div>
+    </div>
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr>
+        <th style="width:24%">飾品名稱</th><th style="width:7%">磨損</th>
+        <th style="width:12%">買入 TWD</th><th style="width:10%">買入日期</th>
+        <th style="width:11%">售出 CNY</th><th style="width:10%">售出日期</th>
+        <th style="width:16%">狀態</th><th style="width:10%">操作</th>
+      </tr></thead>
+      <tbody id="skin-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 提領換匯 -->
+<div id="panel-exchange" class="panel">
+  <div class="metrics">
+    <div class="metric"><div class="ml">累積換匯 CNY</div><div class="mv" id="ex-cny">¥0</div></div>
+    <div class="metric"><div class="ml">累積取得 TWD</div><div class="mv" id="ex-twd">$0</div></div>
+    <div class="metric"><div class="ml">累積手續費 CNY</div><div class="mv" id="ex-fee">¥0</div></div>
+    <div class="metric"><div class="ml">整體收益率</div><div class="mv" id="ex-roi">—</div></div>
+  </div>
+  <div class="card">
+    <div class="ct">新增提領換匯紀錄</div>
+    <div class="fr">
+      <div class="f w130"><label>提領金額 CNY</label><input type="number" id="ex-amt" placeholder="0.00" step="0.01" min="0" oninput="autoTWD()"></div>
+      <div class="f w110"><label>手續費 CNY</label><input type="number" id="ex-fee-in" placeholder="0.00" step="0.01" min="0" value="0" oninput="autoTWD()"></div>
+      <div class="f w110"><label>匯率 1CNY=TWD</label><input type="number" id="ex-fx" placeholder="4.64" step="0.01" value="4.64" oninput="autoTWD()"></div>
+      <div class="f w130"><label>實際到帳 TWD</label><input type="number" id="ex-twd-in" placeholder="自動計算" step="1" min="0"></div>
+      <div class="f w150"><label>日期</label><input type="date" id="ex-date"></div>
+      <button class="btn primary" onclick="addExchange()">+ 新增</button>
+    </div>
+    <div class="hint">實際到帳 = (提領金額 − 手續費) × 匯率，可手動覆蓋</div>
+  </div>
+  <div class="tw"><table>
+    <thead><tr>
+      <th style="width:11%">日期</th><th style="width:13%">提領 CNY</th>
+      <th style="width:11%">手續費</th><th style="width:9%">匯率</th>
+      <th style="width:14%">到帳 TWD</th><th style="width:12%">有效匯率</th>
+      <th style="width:15%">本次獲利 TWD</th><th style="width:10%">本次 ROI</th>
+      <th style="width:5%"></th>
+    </tr></thead>
+    <tbody id="ex-tbody"></tbody>
+  </table></div>
+</div>
+</div>
+
+<!-- 設定 modal -->
+<div class="overlay" id="setup-overlay">
+  <div class="modal" style="width:480px">
+    <div class="modal-title">⚙ Google Sheets 同步設定</div>
+    <div class="modal-body">
+      <div style="font-size:13px;color:#666;line-height:1.7;background:#f5f5f3;border-radius:8px;padding:12px">
+        <b>設定步驟：</b><br>
+        1. 開啟 <a href="https://sheets.google.com" target="_blank" style="color:#0c447c">Google Sheets</a>，建立新試算表<br>
+        2. 點選上方選單「擴充功能」→「Apps Script」<br>
+        3. 把 <b>google_apps_script.js</b> 的內容全部貼上，儲存<br>
+        4. 點「部署」→「新增部署作業」→ 類型選「網路應用程式」<br>
+        5. 執行身分：「我」；誰可以存取：「所有人」→ 點「部署」<br>
+        6. 複製「網路應用程式網址」貼到下方
+      </div>
+      <div class="f"><label>Apps Script 網址</label><input type="text" id="api-url-input" placeholder="https://script.google.com/macros/s/..."></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn primary" onclick="saveApiUrl()">儲存並同步</button>
+      <button class="btn" onclick="closeModal('setup-overlay')">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 售出 modal -->
+<div class="overlay" id="sell-overlay">
+  <div class="modal" style="width:340px">
+    <div class="modal-title">記錄售出</div>
+    <div class="modal-body">
+      <div class="f"><label>售出金額 CNY</label><input type="number" id="sell-cny" placeholder="0.00" step="0.01" min="0"></div>
+      <div class="f"><label>售出日期</label><input type="date" id="sell-date"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn primary" onclick="confirmSell()">確認售出</button>
+      <button class="btn" onclick="closeModal('sell-overlay')">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 編輯 modal -->
+<div class="overlay" id="edit-overlay">
+  <div class="modal" style="width:360px">
+    <div class="modal-title">編輯紀錄</div>
+    <div class="modal-body">
+      <div class="f"><label>售出金額 CNY</label><input type="number" id="edit-cny" step="0.01"></div>
+      <div class="f"><label>售出日期</label><input type="date" id="edit-date"></div>
+      <div class="f"><label>手動覆蓋狀態</label>
+        <select id="edit-status">
+          <option value="auto">自動判斷（依日期計算）</option>
+          <option value="sold">已售出（提領冷卻中）</option>
+          <option value="ready">可提領</option>
+          <option value="done">已提領換匯</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn primary" onclick="confirmEdit()">儲存</button>
+      <button class="btn" onclick="closeModal('edit-overlay')">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let D={skins:[],exchanges:[]};
+let API_URL = localStorage.getItem('cs_api_url') || '';
+
+function save(){
+  try{localStorage.setItem('cs_v6',JSON.stringify(D));}catch(e){}
+  if(API_URL) syncToCloud();
+}
+
+function setSyncStatus(msg, cls=''){
+  const el=document.getElementById('sync-status');
+  el.textContent=msg;el.className='sync-status '+cls;
+}
+
+async function syncToCloud(){
+  setSyncStatus('同步中...','syncing');
+  try{
+    await fetch(API_URL,{
+      method:'POST',
+      body:JSON.stringify({action:'save',data:D}),
+    });
+    setSyncStatus('已同步 '+new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}),'ok');
+  }catch(e){
+    setSyncStatus('同步失敗','err');
+  }
+}
+
+async function loadFromCloud(){
+  if(!API_URL)return;
+  setSyncStatus('載入中...','syncing');
+  try{
+    const res=await fetch(API_URL+'?action=load');
+    const json=await res.json();
+    if(json.ok&&json.data){
+      D=json.data;
+      if(!D.skins)D.skins=[];
+      if(!D.exchanges)D.exchanges=[];
+      localStorage.setItem('cs_v6',JSON.stringify(D));
+      renderAll();
+      setSyncStatus('已同步 '+new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}),'ok');
+    }
+  }catch(e){
+    setSyncStatus('載入失敗，使用本地資料','err');
+  }
+}
+
+async function manualSync(){
+  if(!API_URL){openModal('setup-overlay');return;}
+  await loadFromCloud();
+}
+
+function saveApiUrl(){
+  const url=document.getElementById('api-url-input').value.trim();
+  if(!url){alert('請填寫網址');return;}
+  API_URL=url;
+  localStorage.setItem('cs_api_url',url);
+  document.getElementById('setup-banner').style.display='none';
+  closeModal('setup-overlay');
+  loadFromCloud();
+}
+
+// 初始化
+try{D=JSON.parse(localStorage.getItem('cs_v6')||JSON.stringify(D));}catch(e){}
+if(!D.skins)D.skins=[];if(!D.exchanges)D.exchanges=[];
+if(API_URL){
+  document.getElementById('setup-banner').style.display='none';
+  document.getElementById('api-url-input').value=API_URL;
+  loadFromCloud();
+} else {
+  setSyncStatus('尚未設定同步');
+}
+
+function today(){return new Date().toISOString().slice(0,10);}
+function fmt(n,p='$'){return p+Number(n).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+function fmtD(n,p=''){return p+Number(n).toFixed(2);}
+function daysFrom(d){if(!d)return null;return Math.floor((new Date()-new Date(d))/86400000);}
+function daysUntil7(d){if(!d)return null;return Math.max(0,7-daysFrom(d));}
+
+function getStatus(it){
+  if(it.statusOverride==='done')return 'done';
+  if(it.statusOverride==='ready')return 'ready';
+  if(it.statusOverride==='sold')return daysUntil7(it.sellDate)>0?'sell-cd':'ready';
+  if(!it.sell||!it.sellDate){
+    const d=daysFrom(it.buyDate);
+    return(d!==null&&d<7)?'buy-cd':'hold';
+  }
+  return daysUntil7(it.sellDate)>0?'sell-cd':'ready';
+}
+
+function sw(t){
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['skins','exchange'][i]===t));
+  document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
+  document.getElementById('panel-'+t).classList.add('active');
+  renderAll();
+}
+
+function setMode(m){
+  document.getElementById('seg-single').classList.toggle('active',m==='single');
+  document.getElementById('seg-bundle').classList.toggle('active',m==='bundle');
+  document.getElementById('mode-single').style.display=m==='single'?'block':'none';
+  document.getElementById('mode-bundle').style.display=m==='bundle'?'block':'none';
+  if(m==='bundle'&&document.getElementById('bundle-items').children.length===0){addBundleRow();addBundleRow();}
+}
+
+function addBundleRow(){
+  const c=document.getElementById('bundle-items');
+  const d=document.createElement('div');d.className='bundle-row';
+  d.innerHTML=`<input type="text" placeholder="飾品名稱"><select><option value="FN">FN</option><option value="MW">MW</option><option value="FT" selected>FT</option><option value="WW">WW</option><option value="BS">BS</option></select><span class="cost-cell">—</span><button class="db" onclick="this.parentElement.remove();updateBundleCosts()">✕</button>`;
+  c.appendChild(d);updateBundleCosts();
+}
+
+function updateBundleCosts(){
+  const total=parseFloat(document.getElementById('b-cost').value)||0;
+  const rows=document.getElementById('bundle-items').querySelectorAll('.bundle-row');
+  const count=rows.length,per=count>0?total/count:0;
+  rows.forEach(r=>r.querySelector('.cost-cell').textContent=count>0&&total>0?'$'+Math.round(per).toLocaleString():'—');
+  document.getElementById('b-summary').innerHTML=count>0&&total>0?`共 <span>${count} 件</span>，每件分攤 <span>$${Math.round(per).toLocaleString()} TWD</span>`:'';
+}
+
+function confirmBundle(){
+  const bname=document.getElementById('b-name').value.trim();
+  const total=parseFloat(document.getElementById('b-cost').value)||0;
+  const buyDate=document.getElementById('b-buydate').value||today();
+  if(!total){alert('請填寫總成本');return;}
+  const rows=document.getElementById('bundle-items').querySelectorAll('.bundle-row');
+  const items=[];
+  rows.forEach(r=>{const name=r.querySelector('input[type=text]').value.trim();const wear=r.querySelector('select').value;if(name)items.push({name,wear});});
+  if(!items.length){alert('請至少填寫一件飾品名稱');return;}
+  const per=Math.round(total/items.length);
+  items.forEach(it=>D.skins.push({name:it.name,wear:it.wear,cost:per.toString(),buyDate,sell:'',sellDate:'',statusOverride:'auto',bundle:bname||'組合包'}));
+  save();renderAll();
+  document.getElementById('b-name').value='';document.getElementById('b-cost').value='';
+  document.getElementById('bundle-items').innerHTML='';document.getElementById('b-summary').innerHTML='';
+  addBundleRow();addBundleRow();
+  alert(`✓ 已新增 ${items.length} 件飾品`);
+}
+
+function addSingle(){
+  const name=document.getElementById('f-name').value.trim();
+  const wear=document.getElementById('f-wear').value;
+  const cost=document.getElementById('f-cost').value;
+  const buyDate=document.getElementById('f-buydate').value||today();
+  if(!name||!cost){alert('請填寫飾品名稱和買入成本');return;}
+  D.skins.push({name,wear,cost,buyDate,sell:'',sellDate:'',statusOverride:'auto'});
+  save();renderAll();
+  document.getElementById('f-name').value='';document.getElementById('f-cost').value='';
+}
+
+let _idx=-1;
+function openSell(i){_idx=i;document.getElementById('sell-cny').value='';document.getElementById('sell-date').value=today();openModal('sell-overlay');}
+function confirmSell(){
+  const cny=document.getElementById('sell-cny').value;
+  const date=document.getElementById('sell-date').value||today();
+  if(!cny){alert('請填寫售出金額');return;}
+  D.skins[_idx].sell=cny;D.skins[_idx].sellDate=date;D.skins[_idx].statusOverride='sold';
+  save();renderAll();closeModal('sell-overlay');
+}
+function openEdit(i){
+  _idx=i;const it=D.skins[i];
+  document.getElementById('edit-cny').value=it.sell||'';
+  document.getElementById('edit-date').value=it.sellDate||'';
+  document.getElementById('edit-status').value=it.statusOverride||'auto';
+  openModal('edit-overlay');
+}
+function confirmEdit(){
+  const cny=document.getElementById('edit-cny').value;
+  const date=document.getElementById('edit-date').value;
+  const status=document.getElementById('edit-status').value;
+  if(cny)D.skins[_idx].sell=cny;
+  if(date)D.skins[_idx].sellDate=date;
+  D.skins[_idx].statusOverride=status;
+  save();renderAll();closeModal('edit-overlay');
+}
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.overlay').forEach(el=>el.addEventListener('click',function(e){if(e.target===this)this.classList.remove('open');}));
+function delSkin(i){if(confirm('確定刪除？')){D.skins.splice(i,1);save();renderAll();}}
+
+function autoTWD(){
+  const a=parseFloat(document.getElementById('ex-amt').value)||0;
+  const f=parseFloat(document.getElementById('ex-fee-in').value)||0;
+  const x=parseFloat(document.getElementById('ex-fx').value)||4.64;
+  document.getElementById('ex-twd-in').placeholder=((a-f)*x).toFixed(0);
+}
+function addExchange(){
+  const a=document.getElementById('ex-amt').value;
+  const fee=document.getElementById('ex-fee-in').value||'0';
+  const fx=document.getElementById('ex-fx').value||'4.64';
+  const twdIn=document.getElementById('ex-twd-in').value;
+  const d=document.getElementById('ex-date').value||today();
+  if(!a){alert('請填寫提領金額');return;}
+  const av=parseFloat(a),fv=parseFloat(fee),xv=parseFloat(fx);
+  const twd=twdIn?parseFloat(twdIn):(av-fv)*xv;
+  D.exchanges.push({date:d,amount:a,fee,fx,twd:twd.toFixed(2)});
+  save();renderAll();
+  document.getElementById('ex-amt').value='';document.getElementById('ex-fee-in').value='0';document.getElementById('ex-twd-in').value='';
+}
+function delEx(i){if(confirm('確定刪除？')){D.exchanges.splice(i,1);save();renderAll();}}
+
+function renderAll(){renderSkins();renderExchange();}
+
+function renderSkins(){
+  const tbody=document.getElementById('skin-tbody');
+  let totalCost=0,readyCNY=0,cdCount=0,holdCount=0;
+  if(!D.skins.length){
+    tbody.innerHTML='<tr><td colspan="8" style="text-align:center;padding:28px;color:#bbb">尚無紀錄，新增第一個飾品吧！</td></tr>';
+  } else {
+    tbody.innerHTML=D.skins.map((it,i)=>{
+      const cost=parseFloat(it.cost)||0;
+      const sell=it.sell?parseFloat(it.sell):null;
+      const s=getStatus(it);
+      let badge='',cdLine='',ops='';
+      if(s==='buy-cd'){const left=daysUntil7(it.buyDate);badge='<span class="badge s-cd">買入冷卻</span>';cdLine=`<div class="cd-text">剩 ${left} 天可售出</div>`;ops=`<button class="btn sm" onclick="openEdit(${i})">編輯</button>`;}
+      else if(s==='hold'){badge='<span class="badge s-rs">可售出</span>';ops=`<button class="btn sm" onclick="openSell(${i})">記錄售出</button>`;}
+      else if(s==='sell-cd'){const left=daysUntil7(it.sellDate);badge='<span class="badge s-sc">提領冷卻</span>';cdLine=`<div class="cd-text">剩 ${left} 天可提領</div>`;ops=`<button class="btn sm" onclick="openEdit(${i})">編輯</button>`;}
+      else if(s==='ready'){badge='<span class="badge s-rw">可提領 ✓</span>';ops=`<button class="btn sm" onclick="openEdit(${i})">編輯</button>`;}
+      else{badge='<span class="badge s-done">已完成</span>';ops=`<button class="btn sm" onclick="openEdit(${i})">編輯</button>`;}
+      const bundleTag=it.bundle?`<div style="margin-top:2px"><span class="badge b-bundle" style="font-size:10px">${it.bundle}</span></div>`:'';
+      return `<tr><td title="${it.name}">${it.name}${bundleTag}</td><td>${it.wear}</td><td>${fmt(cost)}</td><td>${it.buyDate||'—'}</td><td>${sell!==null?fmtD(sell,'¥'):'—'}</td><td>${it.sellDate||'—'}</td><td>${badge}${cdLine}</td><td><div class="ops">${ops}<button class="db" onclick="delSkin(${i})">✕</button></div></td></tr>`;
+    }).join('');
+  }
+  D.skins.forEach(it=>{
+    totalCost+=parseFloat(it.cost)||0;
+    const s=getStatus(it);
+    if(s==='ready'&&it.sell)readyCNY+=parseFloat(it.sell);
+    if(s==='buy-cd'||s==='sell-cd')cdCount++;
+    if(s==='hold'||s==='buy-cd')holdCount++;
+  });
+  document.getElementById('m-cost').textContent=fmt(totalCost);
+  document.getElementById('m-ready').textContent='¥'+readyCNY.toFixed(2);
+  document.getElementById('m-cd').textContent=cdCount+' 件';
+  document.getElementById('m-hold').textContent=holdCount+' 件';
+}
+
+function renderExchange(){
+  const totalCost=D.skins.reduce((s,it)=>s+(parseFloat(it.cost)||0),0);
+  const totalCNY=D.exchanges.reduce((s,it)=>s+(parseFloat(it.amount)||0),0);
+  const totalTWD=D.exchanges.reduce((s,it)=>s+(parseFloat(it.twd)||0),0);
+  const totalFee=D.exchanges.reduce((s,it)=>s+(parseFloat(it.fee)||0),0);
+  const roi=totalCost>0?((totalTWD-totalCost)/totalCost*100):null;
+  document.getElementById('ex-cny').textContent='¥'+totalCNY.toFixed(2);
+  document.getElementById('ex-twd').textContent=fmt(totalTWD);
+  document.getElementById('ex-fee').textContent='¥'+totalFee.toFixed(2);
+  const roiEl=document.getElementById('ex-roi');
+  if(roi!==null){roiEl.textContent=(roi>=0?'+':'')+roi.toFixed(1)+'%';roiEl.className='mv '+(roi>=0?'pos':'neg');}
+  else{roiEl.textContent='—';roiEl.className='mv';}
+  const tbody=document.getElementById('ex-tbody');
+  if(!D.exchanges.length){tbody.innerHTML='<tr><td colspan="9" style="text-align:center;padding:28px;color:#bbb">尚無提領換匯紀錄</td></tr>';return;}
+  tbody.innerHTML=D.exchanges.map((it,i)=>{
+    const a=parseFloat(it.amount)||0,f=parseFloat(it.fee)||0,twd=parseFloat(it.twd)||0;
+    const effFx=a>0?(twd/a).toFixed(3):'—';
+    const avgCPC=totalCNY>0?totalCost/totalCNY:0;
+    const thisCost=a*avgCPC,thisPnl=twd-thisCost;
+    const thisRoi=thisCost>0?(thisPnl/thisCost*100):null;
+    return `<tr><td>${it.date}</td><td>¥${a.toFixed(2)}</td><td>¥${f.toFixed(2)}</td><td>${parseFloat(it.fx).toFixed(2)}</td><td>${fmt(twd)}</td><td>${effFx}</td><td class="${thisPnl>=0?'pos':'neg'}">${(thisPnl>=0?'+':'')+fmt(thisPnl)}</td><td class="${thisRoi!==null&&thisRoi>=0?'pos':'neg'}">${thisRoi!==null?(thisRoi>=0?'+':'')+thisRoi.toFixed(1)+'%':'—'}</td><td><button class="db" onclick="delEx(${i})">✕</button></td></tr>`;
+  }).join('');
+}
+
+document.getElementById('f-buydate').value=today();
+document.getElementById('b-buydate').value=today();
+document.getElementById('ex-date').value=today();
+renderAll();
+setInterval(renderSkins,60000);
+</script>
+</body>
+</html>
